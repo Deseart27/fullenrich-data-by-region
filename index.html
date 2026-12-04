@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FullEnrich data by region</title>
+<meta name="description" content="Where FullEnrich companies and people are, split into AMER, EMEA and APAC. Raw counts as of Nov 30, 2026.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Source+Serif+4:opsz,wght@8..60,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --font-anthropic-sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-anthropic-serif: "Source Serif 4", Georgia, serif;
+    --cds-font-size-body: 15px; --cds-font-size-caption: 12px; --cds-font-size-heading: 22px; --cds-font-size-title: 34px;
+    --cds-font-weight-medium: 500;
+    --cds-gap-xs: 4px; --cds-gap-sm: 8px; --cds-gap-md: 16px; --cds-gap-lg: 24px; --cds-gap-xl: 40px;
+    --cds-pad-sm: 10px; --cds-pad-md: 16px; --cds-pad-lg: 20px; --cds-radius: 10px;
+    --color-bg: #faf9f5; --color-fg: #1f1e1d; --color-fg-muted: #6b6a66; --color-panel: #f0eee6;
+    --color-border-line: #e0ddd2; --color-warn: #b05a00; --fe-accent: #2f6fb7;
+    --cds-surface-popover: #ffffff; --cds-border: #e0ddd2; --cds-shadow-popover: 0 4px 16px rgba(0,0,0,.12); --cds-text-secondary: #6b6a66;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --color-bg: #1f1e1d; --color-fg: #f0eee6; --color-fg-muted: #a3a19a; --color-panel: #2a2927;
+    --color-border-line: #3d3c39; --color-warn: #e8a050; --fe-accent: #6fa8e8;
+    --cds-surface-popover: #2f2e2b; --cds-border: #3d3c39; --cds-shadow-popover: 0 4px 16px rgba(0,0,0,.5); --cds-text-secondary: #a3a19a;
+  } }
+  :root[data-theme="dark"] {
+    --color-bg: #1f1e1d; --color-fg: #f0eee6; --color-fg-muted: #a3a19a; --color-panel: #2a2927;
+    --color-border-line: #3d3c39; --color-warn: #e8a050; --fe-accent: #6fa8e8;
+    --cds-surface-popover: #2f2e2b; --cds-border: #3d3c39; --cds-shadow-popover: 0 4px 16px rgba(0,0,0,.5); --cds-text-secondary: #a3a19a;
+  }
+  html, body { margin: 0; background: var(--color-bg); color: var(--color-fg); }
+  body { padding: 40px 16px 64px; }
+  @media (max-width: 760px) { :root { --cds-font-size-title: 28px; --cds-gap-xl: 28px; } body { padding-top: 24px; } }
+  .dash-select { font: inherit; font-size: var(--cds-font-size-body); padding: 6px 10px; border-radius: 8px; border: 1px solid var(--color-border-line); background: var(--color-panel); color: var(--color-fg); max-width: 100%; }
+  .dash-skeleton { display: inline-block; min-width: 4ch; min-height: 1em; background: var(--color-border-line); border-radius: 4px; }
+  .fe > *, .fe section > *, .fe .two > div > * { min-width: 0; }
+  .fe .legendbar .ticks { gap: 6px; }
+  @media (max-width: 760px) { .fe .mapwrap { min-height: 0; } }
+  .fe-foot { margin: 48px auto 0; max-width: 1340px; font-size: 13px; color: var(--color-fg-muted); padding-inline: clamp(0px, 6vw, 96px); }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="data.js"></script>
+<script>
+  // Minimal stand-in for the dashboard runtime: same dash.* calls, data from the embedded snapshot.
+  (function () {
+    const loaders = {}, calcs = {}, draws = {}, mounted = new WeakMap();
+    let ready = false;
+    const rows = (id) => {
+      if (calcs[id]) return { status: 'ok', data: calcs[id].fn(...calcs[id].inputs.map((i) => rows(i).data)) };
+      if (!loaders[id]) return { status: 'missing', data: [] };
+      return { status: 'ok', data: loaders[id]({ answer: window.feSnapshot }) || [] };
+    };
+    const render = (name) => {
+      const d = draws[name];
+      document.querySelectorAll('[data-draw="' + name + '"]').forEach((el) => {
+        if (typeof d === 'function') return d(el);
+        if (!mounted.has(el)) mounted.set(el, d.mount(el));
+        d.update(el, mounted.get(el));
+      });
+    };
+    window.dash = {
+      colors: [getComputedStyle(document.documentElement).getPropertyValue('--fe-accent').trim() || '#2f6fb7'],
+      loader: (id, o) => { loaders[id] = o.fn; },
+      calc: (id, o) => { calcs[id] = o; },
+      data: rows,
+      draw: (name, def) => {
+        if (def) { draws[name] = def; if (ready) render(name); }
+        else if (draws[name]) render(name);
+      },
+      onData: (fn) => fn(),
+    };
+    const all = () => Object.keys(draws).forEach(render);
+    document.addEventListener('DOMContentLoaded', () => { ready = true; all(); });
+    let t; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(all, 150); });
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+      dash.colors[0] = getComputedStyle(document.documentElement).getPropertyValue('--fe-accent').trim(); all();
+    });
+  })();
+</script>
+</head>
+<body>
+<style>
+  .fe { --fe-body: calc(var(--cds-font-size-body) * 1.15); --fe-small: calc(var(--cds-font-size-body) * 0.98); font-size: var(--fe-body); display: grid; gap: var(--cds-gap-xl); font-family: var(--font-anthropic-sans); color: var(--color-fg); padding-inline: clamp(0px, 6vw, 96px); }
+  .fe h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; text-wrap: balance; }
+  .fe h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0; text-wrap: balance; }
+  .fe h3 { font-size: var(--fe-body); font-weight: var(--cds-font-weight-medium); margin: 0; }
+  .fe .lede { margin: var(--cds-gap-xs) 0 0; max-width: 68ch; color: var(--color-fg-muted); }
+  .fe .eyebrow { font-size: calc(var(--cds-font-size-caption) * 1.1); color: var(--color-fg-muted); letter-spacing: .06em; text-transform: uppercase; }
+  .fe section { display: grid; gap: var(--cds-gap-md); }
+  .fe .note { margin: 0; max-width: 72ch; color: var(--color-fg-muted); }
+  .fe .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--cds-gap-sm); margin-top: calc(-1 * var(--cds-gap-md)); }
+  .fe .tile { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-sm) var(--cds-pad-md); display: grid; gap: 2px; align-content: start; }
+  .fe .big { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-heading); font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .fe .lbl { font-size: var(--fe-small); color: var(--color-fg-muted); }
+  .fe .wip { display: flex; flex-wrap: wrap; gap: 0 var(--cds-gap-md); font-variant-numeric: tabular-nums; }
+  .fe .pill { display: inline-block; margin-right: 4px; font-size: var(--fe-small); color: var(--color-warn); border: 1px solid currentColor; border-radius: 999px; padding: 1px 8px; }
+  .fe .toolbar { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); align-items: center; justify-content: space-between; }
+  .fe .seg { display: inline-flex; border: 1px solid var(--color-border-line); border-radius: 999px; padding: 3px; background: var(--color-panel); }
+  .fe .seg button { font: inherit; font-size: var(--fe-body); border: 0; background: transparent; color: var(--color-fg-muted); padding: 6px 16px; border-radius: 999px; cursor: pointer; }
+  .fe .seg button[aria-pressed="true"] { background: var(--color-bg); color: var(--color-fg); box-shadow: 0 1px 2px rgba(0,0,0,.12); font-weight: var(--cds-font-weight-medium); }
+  .fe .seg button:focus-visible, .fe .dash-select:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+  .fe .mapwrap { display: grid; grid-template-columns: minmax(0, 1040px) minmax(220px, 260px); justify-content: center; gap: var(--cds-gap-lg); align-items: start; min-height: 320px; }
+  @media (max-width: 760px) { .fe .mapwrap { grid-template-columns: 1fr; } }
+  .fe .map { position: relative; min-height: 240px; }
+  .fe .map svg { display: block; width: 100%; height: auto; }
+  .fe .map path.c, .fe .map circle.c { cursor: pointer; stroke: var(--color-bg); stroke-width: .5; }
+  .fe .map circle.c { stroke: var(--color-fg-muted); stroke-width: .6; }
+  .fe .map path.c:hover, .fe .map circle.c:hover { stroke: var(--color-fg); stroke-width: 1; }
+  .fe .map .sel { stroke: var(--color-fg) !important; stroke-width: 1.6 !important; }
+  .fe .map .sphere { fill: none; stroke: var(--color-border-line); }
+  .fe .map .tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 6px 10px; font-size: var(--fe-small); white-space: nowrap; z-index: 2; }
+  .fe .map .tip span { color: var(--cds-text-secondary); }
+  .fe .panel { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); display: grid; gap: var(--cds-gap-md); }
+  .fe .panel .name { font-family: var(--font-anthropic-serif); font-size: var(--cds-font-size-heading); line-height: 1.2; }
+  .fe .panel .kv { display: grid; gap: 2px; }
+  .fe .panel .kv .v { font-family: var(--font-anthropic-serif); font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .fe .panel .kv.on .v { color: var(--color-fg); }
+  .fe .panel .kv:not(.on) .v { color: var(--color-fg-muted); }
+  .fe .legendbar { display: grid; gap: 4px; max-width: 360px; }
+  .fe .legendbar .ramp { height: 10px; border-radius: 5px; }
+  .fe .legendbar .ticks { display: flex; justify-content: space-between; font-size: var(--fe-small); color: var(--cds-text-secondary); font-variant-numeric: tabular-nums; }
+  .fe .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--cds-gap-lg); }
+  .fe .two > div { display: grid; gap: var(--cds-gap-sm); align-content: start; }
+  .fe .scroll { overflow-x: auto; }
+  .fe table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  .fe th, .fe td { padding: 6px 10px; text-align: right; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+  .fe th:first-child, .fe td:first-child { text-align: left; }
+  .fe th { font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); font-size: var(--fe-small); vertical-align: bottom; white-space: normal; }
+  .fe td.dim { color: var(--color-fg-muted); }
+  .fe details { border-top: 1px solid var(--color-border-line); padding-top: var(--cds-pad-md); }
+  .fe summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); }
+  .fe details ul { margin: var(--cds-gap-sm) 0 0; padding-left: 1.2em; display: grid; gap: 6px; max-width: 76ch; color: var(--color-fg-muted); }
+</style>
+
+<div class="fe">
+  <header id="top">
+    <div class="eyebrow">For Deel · FullEnrich data as of Nov 30, 2026</div>
+    <h1>FullEnrich data by region</h1>
+    <p class="lede">Where FullEnrich companies and people are, split into AMER, EMEA and APAC. All counts on this page are raw, as received.</p>
+  </header>
+
+  <div class="tiles" id="totals">
+    <div class="tile">
+      <span class="lbl">Companies, raw</span>
+      <span class="big dash-skeleton" data-draw="num" data-source="totals" data-field="raw" data-where="entity=Companies"></span>
+    </div>
+    <div class="tile">
+      <span class="lbl">People, raw</span>
+      <span class="big dash-skeleton" data-draw="num" data-source="totals" data-field="raw" data-where="entity=Contacts"></span>
+    </div>
+    <div class="tile">
+      <span class="lbl">After cleaning</span>
+      <div class="wip"><span>About 35–40M companies</span><span>About 500–600M people</span></div>
+      <span class="lbl"><span class="pill">Rules in progress</span> Not split by region yet.</span>
+    </div>
+  </div>
+
+  <section id="amer-emea-apac">
+    <h2>Where the data is</h2>
+    <div class="toolbar">
+      <div class="seg" role="group" aria-label="Show on the map">
+        <button type="button" id="metric-companies" data-metric="companies" aria-pressed="true">Companies</button>
+        <button type="button" id="metric-people" data-metric="people" aria-pressed="false">People</button>
+      </div>
+      <select class="dash-select" id="country-picker" data-draw="picker" aria-label="Find a country" data-source="countries"></select>
+    </div>
+    <div class="mapwrap" id="world-map" data-draw="map" data-source="countries"></div>
+    <p class="note" data-for="companies"><span data-draw="num" data-source="macro_regions" data-field="companies_raw" data-where="region=No country">—</span> companies have no HQ country and are not on the map. Click a country, or pick one in the list, to see its counts. Small countries show as dots.</p>
+    <p class="note" data-for="people" hidden>Click a country, or pick one in the list, to see its counts. Small countries show as dots.</p>
+    <h3>AMER, EMEA and APAC</h3>
+    <div class="scroll">
+      <table id="macro-table" data-source="macro_regions" data-row-key="region">
+        <thead><tr><th data-field="region">Region</th><th data-field="companies_raw">Companies</th><th data-source="macro_share" data-field="companies_share">Share of companies</th><th data-field="contacts_raw">People</th><th data-source="macro_share" data-field="contacts_share">Share of people</th></tr></thead>
+        <tbody data-draw="macro"></tbody>
+      </table>
+    </div>
+    <p class="note">AMER: US, Canada and Latin America. EMEA: Europe (including UK &amp; Ireland), the Middle East and Africa. APAC: Asia and Oceania. A company's region is its HQ country. A person's region is where they are located.</p>
+    <p class="note">No country: our current company source gives no HQ address for these companies. We plan to improve company countries by aggregating several data providers.</p>
+  </section>
+
+  <section id="sub-regions">
+    <h2>By sub-region</h2>
+    <div class="scroll">
+      <table data-source="by_region" data-row-key="region">
+        <thead><tr><th data-field="region">Sub-region</th><th data-field="companies_raw">Companies</th><th data-field="contacts_raw">People</th></tr></thead>
+        <tbody data-draw="table"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="countries">
+    <h2>Top 20 countries</h2>
+    <div class="two">
+      <div>
+        <h3>Companies, by HQ country</h3>
+        <div class="scroll">
+          <table data-source="top_countries_companies" data-row-key="country">
+            <thead><tr><th data-field="country">Country</th><th data-field="raw">Companies</th></tr></thead>
+            <tbody data-draw="table"></tbody>
+          </table>
+        </div>
+      </div>
+      <div>
+        <h3>People, by location</h3>
+        <div class="scroll">
+          <table data-source="top_countries_contacts" data-row-key="country">
+            <thead><tr><th data-field="country">Country</th><th data-field="raw">People</th></tr></thead>
+            <tbody data-draw="table"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <details id="definitions">
+    <summary>Definitions</summary>
+    <ul>
+      <li>Raw: every company and person record in the FullEnrich database on Nov 30, 2026, as we receive it from our sources. This is also what the FullEnrich API searches.</li>
+      <li>Cleaning removes empty company pages, people with no current job, and duplicate records. The rules are still in progress, so this page shows raw counts only.</li>
+      <li>HQ country comes from the company's registered address. A small share of addresses can resolve to the wrong country, so product filters can show slightly different numbers.</li>
+    </ul>
+  </details>
+</div>
+
+<script src="world.js"></script>
+<script>
+  dash.loader('countries', { description: 'Takes the "countries" table from the snapshot file.', fn: ({ answer }) => answer['countries'] });
+  dash.loader('totals', { description: 'Takes the "totals" table from the snapshot file.', fn: ({ answer }) => answer['totals'] });
+  dash.loader('macro_regions', { description: 'Takes the "macro_regions" table from the snapshot file.', fn: ({ answer }) => answer['macro_regions'] });
+  dash.loader('by_region', { description: 'Takes the "by_region" table from the snapshot file.', fn: ({ answer }) => answer['by_region'] });
+  dash.loader('top_countries_companies', { description: 'Takes the "top_countries_companies" table from the snapshot file.', fn: ({ answer }) => answer['top_countries_companies'] });
+  dash.loader('top_countries_contacts', { description: 'Takes the "top_countries_contacts" table from the snapshot file.', fn: ({ answer }) => answer['top_countries_contacts'] });
+</script>
+
+<script>
+  window.feFmt = (v) => {
+    const n = +v;
+    if (!isFinite(n)) return '—';
+    if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+    if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e8 ? 1 : 2) + 'M';
+    if (n >= 1e3) return (n / 1e3).toFixed(n >= 1e5 ? 0 : 1) + 'K';
+    return String(n);
+  };
+  window.fePct = (v) => (v != null && isFinite(+v) ? (Math.round(+v * 1000) / 10).toFixed(1) + '%' : '—');
+
+  dash.calc('macro_share', {
+    title: 'Share of raw records by region',
+    description: 'Each region’s raw companies and people divided by the total of all regions.',
+    inputs: ['macro_regions'],
+    fn: (macro_regions) => {
+      const tc = macro_regions.reduce((s, r) => s + +r.companies_raw, 0);
+      const tp = macro_regions.reduce((s, r) => s + +r.contacts_raw, 0);
+      return macro_regions.map((r) => ({ region: r.region, companies_share: +r.companies_raw / tc, contacts_share: +r.contacts_raw / tp }));
+    },
+  });
+
+  dash.draw('num', (el) => {
+    const d = dash.data(el.dataset.source);
+    if (d.status === 'loading') return;
+    el.classList.remove('dash-skeleton');
+    const [k, v] = el.dataset.where.split('=');
+    const row = d.status === 'ok' ? d.data.find((r) => r[k] === v) : null;
+    el.textContent = row ? feFmt(row[el.dataset.field]) : '—';
+  });
+
+  dash.draw('macro', (tbody) => {
+    const d = dash.data('macro_regions'), sh = dash.data('macro_share');
+    tbody.replaceChildren();
+    if (d.status !== 'ok') {
+      const td = tbody.insertRow().insertCell(); td.colSpan = 5; td.className = 'dim';
+      td.textContent = d.status === 'loading' ? 'Loading…' : 'This table could not load.';
+      return;
+    }
+    const shares = sh.status === 'ok' && Array.isArray(sh.data) ? sh.data : [];
+    d.data.forEach((r) => {
+      const s = shares.find((x) => x.region === r.region) || {};
+      const tr = tbody.insertRow();
+      [r.region, feFmt(r.companies_raw), fePct(s.companies_share), feFmt(r.contacts_raw), fePct(s.contacts_share)].forEach((t) => {
+        const td = tr.insertCell(); td.textContent = t;
+        if (r.region === 'No country') td.className = 'dim';
+      });
+    });
+  });
+
+  dash.draw('table', (tbody) => {
+    const table = tbody.closest('table');
+    const id = table.dataset.source;
+    const fields = [...table.querySelectorAll('thead th')].map((th) => th.dataset.field);
+    const d = dash.data(id);
+    tbody.replaceChildren();
+    if (d.status !== 'ok') {
+      const td = tbody.insertRow().insertCell(); td.colSpan = fields.length; td.className = 'dim';
+      td.textContent = d.status === 'loading' ? 'Loading…' : (d.status === 'error' ? 'This table could not load.' : '—');
+      return;
+    }
+    d.data.forEach((r) => {
+      const tr = tbody.insertRow();
+      fields.forEach((f, i) => {
+        const td = tr.insertCell();
+        td.textContent = i === 0 ? r[f] : feFmt(r[f]);
+        if (r[fields[0]] === 'No country' || r[fields[0]] === 'Other territories') td.classList.add('dim');
+      });
+    });
+  });
+</script>
+
+<script>
+  window.feState = window.feState || { metric: 'companies', sel: 'US' };
+
+  document.querySelectorAll('.fe .seg button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      feState.metric = btn.dataset.metric;
+      document.querySelectorAll('.fe .seg button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      document.querySelectorAll('.fe [data-for]').forEach((p) => { p.hidden = p.dataset.for !== feState.metric; });
+      dash.draw('map');
+    });
+  });
+
+  dash.draw('picker', (sel) => {
+    const d = dash.data('countries');
+    const rows = d.status === 'ok' ? [...d.data].sort((a, b) => a.country.localeCompare(b.country)) : [];
+    sel.replaceChildren(new Option('Find a country…', ''), ...rows.map((r) => new Option(r.country, r.cc)));
+    sel.value = '';
+    sel.onchange = () => { if (sel.value) { feState.sel = sel.value; dash.draw('map'); } };
+  });
+
+  dash.draw('map', {
+    mount(el) {
+      const box = document.createElement('div'); box.className = 'map';
+      const panel = document.createElement('div'); panel.className = 'panel'; panel.setAttribute('aria-live', 'polite');
+      el.append(box, panel);
+      const svg = d3.select(box).append('svg').attr('role', 'img');
+      svg.append('path').attr('class', 'sphere');
+      const gC = svg.append('g'), gD = svg.append('g');
+      const tip = d3.select(box).append('div').attr('class', 'tip').attr('hidden', '');
+      return { box, panel, svg, gC, gD, tip };
+    },
+    update(el, { box, panel, svg, gC, gD, tip }) {
+      const d = dash.data('countries'), w = { status: window.feWorld ? 'ok' : 'error', data: window.feWorld };
+      if (d.status !== 'ok' || w.status !== 'ok' || !w.data || !w.data.features) {
+        panel.replaceChildren(Object.assign(document.createElement('div'), { className: 'lbl', textContent: d.status === 'loading' ? 'Loading the map…' : (w.status !== 'ok' ? 'The map outlines could not load.' : 'The country counts could not load.') }));
+        return;
+      }
+      const metric = feState.metric, field = metric === 'companies' ? 'companies_raw' : 'people_raw';
+      const byCc = new Map(d.data.map((r) => [r.cc, r]));
+      const W = Math.max(280, box.clientWidth), H = Math.round(W * 0.5);
+      const proj = d3.geoNaturalEarth1().fitExtent([[4, 4], [W - 4, H - 4]], { type: 'Sphere' });
+      const path = d3.geoPath(proj);
+      svg.attr('viewBox', `0 0 ${W} ${H}`).attr('aria-label', `World map of FullEnrich ${metric} by country, darker means more records.`);
+      svg.select('.sphere').attr('d', path({ type: 'Sphere' }));
+
+      const vals = d.data.map((r) => +r[field]).filter((v) => v > 0);
+      const lo = 1e3, hi = Math.max(1e4, d3.max(vals));
+      const t = d3.scaleLog().domain([lo, hi]).range([0.08, 1]).clamp(true);
+      const fill = (r) => {
+        const v = r ? +r[field] : 0;
+        if (!v) return 'var(--color-panel)';
+        return `color-mix(in srgb, ${dash.colors[0]} ${Math.round(t(Math.max(v, lo)) * 100)}%, var(--color-panel))`;
+      };
+      const show = (ev, r, name) => {
+        const [mx, my] = d3.pointer(ev, box);
+        tip.attr('hidden', null).html('');
+        tip.append('b').text(r ? r.country : name);
+        tip.append('span').text(' · ' + (r ? feFmt(r[field]) + ' ' + metric : 'no data'));
+        const tw = tip.node().offsetWidth;
+        tip.style('left', Math.max(0, Math.min(mx + 12, box.clientWidth - tw)) + 'px').style('top', (my + 14) + 'px');
+      };
+      const pick = (cc) => { feState.sel = cc; dash.draw('map'); };
+
+      gC.selectAll('path.c').data(w.data.features, (f) => f.properties.cc).join('path')
+        .attr('class', (f) => 'c' + (f.properties.cc === feState.sel ? ' sel' : ''))
+        .attr('d', path)
+        .style('fill', (f) => fill(byCc.get(f.properties.cc)))
+        .on('pointermove', (ev, f) => show(ev, byCc.get(f.properties.cc), f.properties.name))
+        .on('pointerleave', () => tip.attr('hidden', ''))
+        .on('click', (ev, f) => pick(f.properties.cc));
+      gC.selectAll('path.sel').raise();
+
+      const onMap = new Set(w.data.features.map((f) => f.properties.cc));
+      const dots = d.data.filter((r) => !onMap.has(r.cc) && r.lon != null && +r[field] > 0);
+      gD.selectAll('circle.c').data(dots, (r) => r.cc).join('circle')
+        .attr('class', (r) => 'c' + (r.cc === feState.sel ? ' sel' : ''))
+        .attr('cx', (r) => proj([r.lon, r.lat])[0]).attr('cy', (r) => proj([r.lon, r.lat])[1])
+        .attr('r', W < 500 ? 2.5 : 3.5)
+        .style('fill', (r) => fill(r))
+        .on('pointermove', (ev, r) => show(ev, r))
+        .on('pointerleave', () => tip.attr('hidden', ''))
+        .on('click', (ev, r) => pick(r.cc));
+
+      // Side panel: the selected country, with both counts; the active metric is emphasised.
+      const r = byCc.get(feState.sel);
+      panel.replaceChildren();
+      const add = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; panel.appendChild(n); return n; };
+      add('div', 'eyebrow', r ? r.region + ' · ' + r.sub_region : 'Selected country');
+      add('div', 'name', r ? r.country : 'No data for this country');
+      if (r) {
+        [['companies', 'companies_raw', 'Companies, raw'], ['people', 'people_raw', 'People, raw']].forEach(([m, f, label]) => {
+          const kv = add('div', 'kv' + (m === metric ? ' on' : ''));
+          const l = document.createElement('span'); l.className = 'lbl'; l.textContent = label;
+          const v = document.createElement('span'); v.className = 'v'; v.textContent = feFmt(r[f]);
+          v.setAttribute('data-source', 'countries'); v.setAttribute('data-field', f); v.setAttribute('data-where', 'cc=' + r.cc);
+          kv.append(l, v);
+        });
+      }
+      const lg = add('div', 'legendbar');
+      const ramp = document.createElement('div'); ramp.className = 'ramp';
+      ramp.style.background = `linear-gradient(90deg, color-mix(in srgb, ${dash.colors[0]} 8%, var(--color-panel)), ${dash.colors[0]})`;
+      const ticks = document.createElement('div'); ticks.className = 'ticks';
+      const tv = [1e3, 1e4, 1e5, 1e6, 1e7, 1e8].filter((v) => v <= hi);
+      ticks.append(...tv.map((v) => Object.assign(document.createElement('span'), { textContent: feFmt(v) })));
+      const cap = document.createElement('span'); cap.className = 'lbl'; cap.textContent = (metric === 'companies' ? 'Companies' : 'People') + ' per country (log scale)';
+      lg.append(cap, ramp, ticks);
+    },
+  });
+</script>
+
+<p class="fe-foot">Source: FullEnrich database snapshot, Nov 30, 2026. Map outlines: Natural Earth 1:110m.</p>
+</body>
+</html>
